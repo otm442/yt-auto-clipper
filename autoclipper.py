@@ -10,7 +10,7 @@ YOUTUBE_URL = sys.argv[1]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 os.makedirs("output_clips", exist_ok=True)
 
-# Write cookies from GitHub Secret if available
+# 1. DOWNLOAD VIDEO (With Deno JS solver & Cookies)
 yt_dlp_cmd = [
     "yt-dlp",
     "--remote-components", "ejs:github",
@@ -28,6 +28,7 @@ yt_dlp_cmd.append(YOUTUBE_URL)
 print("1. Downloading video...")
 subprocess.run(yt_dlp_cmd, check=True)
 
+# 2. TRANSCRIBE AUDIO WITH WHISPER
 print("2. Transcribing audio with Whisper...")
 model = WhisperModel("base", device="cpu", compute_type="int8")
 segments, _ = model.transcribe("source_video.mp4", word_timestamps=True)
@@ -42,6 +43,7 @@ for seg in segments:
 
 full_transcript = "\n".join(transcript_lines)
 
+# 3. FIND VIRAL HOOKS WITH GEMINI 3.5 FLASH-LITE
 print("3. Finding viral hooks...")
 client = genai.Client(api_key=GEMINI_API_KEY)
 
@@ -60,7 +62,7 @@ Transcript:
 """
 
 response = client.models.generate_content(
-    model="gemini-2.5-flash",
+    model="gemini-3.5-flash-lite",
     contents=prompt,
     config={
         "response_mime_type": "application/json",
@@ -76,6 +78,7 @@ def format_srt_time(seconds):
     ms = int((secs - int(secs)) * 1000)
     return f"{int(hrs):02}:{int(mins):02}:{int(secs):02},{ms:03}"
 
+# 4. CUT, CROP TO 9:16 & BURN SUBTITLES WITH FFMPEG
 print("4. Rendering vertical clips with FFmpeg...")
 for idx, clip in enumerate(clips, 1):
     start = clip["start_seconds"]
