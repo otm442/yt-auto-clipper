@@ -18,17 +18,23 @@ jobs:
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
+      - name: Install Deno (JS Runtime for yt-dlp)
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
       - name: Install Python dependencies
-        run: pip install yt-dlp faster-whisper google-genai pydantic
+        run: pip install -U "yt-dlp[default]" faster-whisper google-genai pydantic
 
       - name: Run Auto Clipper
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_COOKIES: ${{ secrets.YT_COOKIES }}
         run: python autoclipper.py "${{ github.event.inputs.youtube_url }}"
 
       - name: Upload Finished Clips
