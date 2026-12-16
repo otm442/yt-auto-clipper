@@ -1,0 +1,38 @@
+name: Auto Clip YouTube Video
+
+on:
+  workflow_dispatch:
+    inputs:
+      youtube_url:
+        description: 'Paste the YouTube Video URL'
+        required: true
+        type: string
+
+jobs:
+  clip-video:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Python dependencies
+        run: pip install yt-dlp faster-whisper google-genai pydantic
+
+      - name: Run Auto Clipper
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python autoclipper.py "${{ github.event.inputs.youtube_url }}"
+
+      - name: Upload Finished Clips
+        uses: actions/upload-artifact@v4
+        with:
+          name: vertical-shorts
+          path: output_clips/*.mp4
