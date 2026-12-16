@@ -7,6 +7,11 @@ on:
         description: 'Paste the YouTube Video URL'
         required: true
         type: string
+      custom_instructions:
+        description: 'Optional: Tell AI what to focus on (e.g., "Focus on Stonebwoy debate" or "Funny moments only")'
+        required: false
+        default: 'Extract all major debates, hot takes, and complete Q&A discussions.'
+        type: string
 
 jobs:
   clip-video:
@@ -29,13 +34,13 @@ jobs:
           python-version: '3.11'
 
       - name: Install Python dependencies
-        run: pip install -U "yt-dlp[default]" faster-whisper google-genai pydantic
+        run: pip install -U "yt-dlp[default]" faster-whisper google-genai pydantic opencv-python-headless
 
       - name: Run Auto Clipper
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_COOKIES: ${{ secrets.YT_COOKIES }}
-        run: python autoclipper.py "${{ github.event.inputs.youtube_url }}"
+        run: python autoclipper.py "${{ github.event.inputs.youtube_url }}" "${{ github.event.inputs.custom_instructions }}"
 
       - name: Upload Finished Clips
         uses: actions/upload-artifact@v4
