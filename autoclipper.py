@@ -10,11 +10,23 @@ YOUTUBE_URL = sys.argv[1]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 os.makedirs("output_clips", exist_ok=True)
 
+# Write cookies from GitHub Secret if available
+yt_dlp_cmd = [
+    "yt-dlp",
+    "--remote-components", "ejs:github",
+    "-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]",
+    "-o", "source_video.mp4",
+]
+
+if os.environ.get("YT_COOKIES"):
+    with open("cookies.txt", "w", encoding="utf-8", newline="\n") as f:
+        f.write(os.environ["YT_COOKIES"])
+    yt_dlp_cmd.extend(["--cookies", "cookies.txt"])
+
+yt_dlp_cmd.append(YOUTUBE_URL)
+
 print("1. Downloading video...")
-subprocess.run([
-    "yt-dlp", "-f", "bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]",
-    "-o", "source_video.mp4", YOUTUBE_URL
-], check=True)
+subprocess.run(yt_dlp_cmd, check=True)
 
 print("2. Transcribing audio with Whisper...")
 model = WhisperModel("base", device="cpu", compute_type="int8")
