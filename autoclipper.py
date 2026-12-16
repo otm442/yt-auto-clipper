@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import time
 import subprocess
 import cv2
 from faster_whisper import WhisperModel
@@ -91,7 +92,7 @@ def snap_to_natural_pause(target_start, target_end):
 
     return clean_start, clean_end
 
-# 3. SELECT CHRONOLOGICAL 1+ MINUTE CLIPS WITH GEMINI
+# 3. SELECT CHRONOLOGICAL 1+ MINUTE CLIPS WITH GEMINI (WITH FAILOVER RETRY)
 print("3. Finding chronological 1+ minute segments...")
 client = genai.Client(api_key=GEMINI_API_KEY)
 
@@ -118,14 +119,29 @@ CRITICAL EDITING RULES:
 Transcript:
 {full_transcript}
 """
-response = client.models.generate_content(
-    model="gemini-3.5-flash-lite",
-    contents=prompt,
-    config={
-        "response_mime_type": "application/json",
-        "response_schema": list[ViralClip],
-    },
-)
+
+models_to_try = ["gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash-lite"]
+response = None
+
+for attempt in range(6):
+    current_model = models_to_try[attempt % len(models_to_try)]
+    try:
+        print(f"Trying AI model: {current_model} (attempt {attempt + 1})...")
+        response = client.models.generate_content(
+            model=current_model,
+            contents=prompt,
+            config={
+                "response_mime_type": "application/json",
+                "response_schema": list[ViralClip],
+            },
+        )
+        break
+    except Exception as e:
+        print(f"Model {current_model} busy ({e}). Waiting 10s and trying backup...")
+        time.sleep(10)
+
+if response is None:
+    raise RuntimeError("All Gemini models are temporarily overloaded. Please re-run in a few minutes.")
 
 clips = json.loads(response.text)
 clips.sort(key=lambda c: c["start_seconds"])
