@@ -16,6 +16,7 @@ on:
 jobs:
   clip-video:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -34,7 +35,7 @@ jobs:
           python-version: '3.11'
 
       - name: Install Python dependencies
-        run: pip install -U "yt-dlp[default]" faster-whisper google-genai pydantic opencv-python-headless
+        run: pip install -U "yt-dlp[default]" faster-whisper google-genai pydantic opencv-python-headless numpy
 
       - name: Run Auto Clipper
         env:
