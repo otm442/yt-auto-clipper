@@ -9,6 +9,7 @@ from google import genai
 from pydantic import BaseModel
 
 YOUTUBE_URL = sys.argv[1]
+CUSTOM_INSTRUCTIONS = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2].strip() else "Extract all major debates, hot takes, and complete Q&A discussions."
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 os.makedirs("output_clips", exist_ok=True)
 
@@ -63,7 +64,7 @@ for seg in segments:
 full_transcript = "\n".join(transcript_lines)
 
 # 3. FIND VIRAL HOOKS WITH GEMINI 2.5 FLASH
-print(f"3. Finding {target_clips} viral hooks...")
+print(f"3. Finding {target_clips} viral hooks (Focus: {CUSTOM_INSTRUCTIONS})...")
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 class ViralClip(BaseModel):
@@ -73,6 +74,9 @@ class ViralClip(BaseModel):
 
 prompt = f"""
 Analyze this video transcript (total length: {video_duration_min:.1f} minutes) and extract {target_clips} engaging, self-contained clips for Shorts/TikTok/Reels.
+
+USER FOCUS INSTRUCTIONS:
+{CUSTOM_INSTRUCTIONS}
 
 STRICT RULES:
 1. DURATION: Each clip MUST be between 60 and 120 seconds (1 to 2 minutes) long.
@@ -156,7 +160,7 @@ def analyze_faces_and_crop(video_path, start, end):
         target_x = int(np.median(x_centers) - crop_w / 2)
         target_x = max(0, min(w - crop_w, target_x))
     else:
-        target_x = (w - crop_w) // 2  # Fallback to center if no face is visible
+        target_x = (w - crop_w) // 2
         
     return "single_speaker", target_x
 
@@ -166,7 +170,6 @@ for idx, clip in enumerate(clips, 1):
     raw_start = clip["start_seconds"]
     raw_end = clip["end_seconds"]
     
-    # Snap start and end to real silence gaps so words/sentences are never clipped
     start = snap_to_pause(raw_start, all_words, is_start=True)
     end = snap_to_pause(raw_end, all_words, is_start=False)
     duration = end - start
@@ -174,7 +177,7 @@ for idx, clip in enumerate(clips, 1):
         continue
 
     srt_file = f"clip_{idx}.srt"
-    out_file = f"output_clips/short_{idx}.mp4"
+    out_file = f"output_clips/short_{idx:02d}.mp4"
 
     clip_words = [w for w in all_words if w["start"] >= start and w["end"] <= end]
     with open(srt_file, "w", encoding="utf-8") as f:
@@ -190,13 +193,11 @@ for idx, clip in enumerate(clips, 1):
     mode, crop_x = analyze_faces_and_crop("source_video.mp4", start, end)
 
     if mode == "two_speaker":
-        # 16:9 video centered inside 1080x1920 portrait frame with black canvas
         vf_filter = (
             f"scale=1080:-2,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:black,"
             f"subtitles={srt_file}:force_style='Alignment=2,MarginV=280,FontSize=20,PrimaryColour=&H0000FFFF,Bold=1,Outline=2'"
         )
     else:
-        # 9:16 vertical crop locked onto the active speaker's face X-coordinate
         vf_filter = (
             f"crop=ih*9/16:ih:{crop_x}:0,scale=1080:1920,"
             f"subtitles={srt_file}:force_style='Alignment=2,MarginV=65,FontSize=20,PrimaryColour=&H0000FFFF,Bold=1,Outline=2'"
@@ -208,7 +209,7 @@ for idx, clip in enumerate(clips, 1):
         "-i", "source_video.mp4",
         "-t", str(duration),
         "-vf", vf_filter,
-        "-c:v", "libx264", "-preset", "fast", "-crf", "23",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-c:a", "aac", "-b:a", "128k",
         out_file
     ], check=True)
